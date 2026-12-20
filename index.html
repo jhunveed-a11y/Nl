@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Game Hub</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#1a1633; --panel:#262150; --panel2:#322b66; --text:#f4f1ff; --muted:#a9a3d6;
+  --accent:#ffc83d; --accent-ink:#2a1d00; --cyan:#3dd6ff; --line:#41397f;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--text);font-family:Fredoka,"Trebuchet MS",system-ui,sans-serif;line-height:1.45;min-height:100vh}
+header{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;padding:18px max(16px,4vw);background:var(--panel);border-bottom:3px solid var(--line)}
+h1{margin:0;font-size:1.6rem;font-weight:700;letter-spacing:.2px}
+.tag{margin:0;color:var(--muted);font-size:.95rem}
+#search{flex:1 1 220px;max-width:380px;padding:11px 16px;border-radius:999px;border:2px solid var(--line);background:var(--bg);color:var(--text);font:inherit}
+#search:focus,.chip:focus-visible,.card:focus-visible,.btn:focus-visible,#close:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+main{padding:22px max(16px,4vw) 60px;max-width:1200px;margin:0 auto}
+#chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin-bottom:18px}
+.chip{flex:none;border:2px solid var(--line);background:transparent;color:var(--text);font:inherit;padding:7px 16px;border-radius:999px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:16px}
+.card{all:unset;box-sizing:border-box;cursor:pointer;background:var(--panel);border-radius:14px;overflow:hidden;display:block;border:2px solid transparent;transition:transform .12s,border-color .12s}
+.card:hover{transform:translateY(-3px);border-color:var(--cyan)}
+.thumb{aspect-ratio:1;display:grid;place-items:center;font-size:3.6rem;background-size:cover;background-position:center}
+.info{padding:10px 12px 12px}
+.name{font-weight:600;font-size:1.02rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.meta{display:flex;justify-content:space-between;color:var(--muted);font-size:.85rem;margin-top:2px}
+#empty{display:none;text-align:center;color:var(--muted);padding:40px 0}
+dialog{border:3px solid var(--line);border-radius:18px;background:var(--panel);color:var(--text);padding:0;width:min(420px,92vw);font:inherit}
+dialog::backdrop{background:rgba(8,6,24,.75)}
+.dbody{padding:0 20px 20px}
+#dThumb{aspect-ratio:16/9;font-size:4.5rem}
+#dTitle{margin:16px 0 4px;font-size:1.4rem}
+#dDesc{margin:0 0 16px;color:var(--muted)}
+#gate{background:var(--panel2);border-radius:12px;padding:14px;margin-bottom:12px}
+#gate p{margin:0 0 10px}
+.step{font-weight:600}
+.small{color:var(--muted);font-size:.85rem;word-break:break-all}
+.btn{display:block;width:100%;text-align:center;text-decoration:none;font:inherit;font-weight:600;font-size:1.05rem;padding:12px;border-radius:12px;border:0;cursor:pointer;background:var(--accent);color:var(--accent-ink);margin-top:8px}
+.btn.alt{background:var(--cyan);color:#00222e}
+.btn:disabled,.btn.locked{opacity:.4;cursor:not-allowed;pointer-events:none}
+#close{background:none;border:0;color:var(--muted);font:inherit;cursor:pointer;display:block;margin:12px auto 0;padding:6px 12px}
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1 id="siteName"></h1>
+    <p class="tag" id="tagline"></p>
+  </div>
+  <input id="search" type="search" placeholder="Search games" aria-label="Search games">
+</header>
+
+<main>
+  <div id="chips" role="group" aria-label="Filter by genre"></div>
+  <div id="grid"></div>
+  <p id="empty">No games match that search. Try another word or pick All.</p>
+</main>
+
+<dialog id="dlg">
+  <div class="thumb" id="dThumb"></div>
+  <div class="dbody">
+    <h2 id="dTitle"></h2>
+    <p id="dDesc"></p>
+    <div id="gate">
+      <p class="step">Step 1: Verify first</p>
+      <p class="small" id="gateNote"></p>
+      <a id="vlink" class="btn alt" target="_blank" rel="noopener noreferrer"></a>
+      <button id="cont" class="btn alt" disabled>I’ve verified</button>
+    </div>
+    <a id="play" class="btn locked" target="_blank" rel="noopener noreferrer">Play now</a>
+    <button id="close">Close</button>
+  </div>
+</dialog>
+
+<script>
+/* ============================================================
+   EDIT THIS SECTION — everything you need to change is here.
+   ============================================================ */
+const CONFIG = {
+  siteName: "My Game Hub",
+  tagline: "Pick a game and jump in",
+
+  // The link players must open before they can play. Change it any time.
+  verifyLink: "https://discord.gg/your-invite",
+  verifyButtonText: "Open verify link",
+  verifyNote: "Open the link, then come back and tap “I’ve verified”.",
+  waitSeconds: 5,        // how long before “I’ve verified” unlocks
+  verifyOnce: true,      // true = players verify once, then every game is unlocked
+
+  // Add, remove or edit games. "image" is optional (a URL to a thumbnail).
+  games: [
+    { title:"Your Main Game", genre:"Adventure", players:"1.2K", likes:"94%", emoji:"🗡️", colors:["#ff7a59","#b4237a"],
+      desc:"Explore, fight and level up with friends.", link:"https://www.roblox.com/games/YOUR_GAME_ID", image:"" },
+    { title:"Obby Rush", genre:"Obby", players:"860", likes:"90%", emoji:"🏃", colors:["#3dd6ff","#3a55e8"],
+      desc:"Race through tricky stages without falling.", link:"https://example.com/obby", image:"" },
+    { title:"Tycoon Town", genre:"Tycoon", players:"2.4K", likes:"88%", emoji:"🏙️", colors:["#7be08a","#16806b"],
+      desc:"Build your town and watch the money roll in.", link:"https://example.com/tycoon", image:"" },
+    { title:"Zombie Siege", genre:"Shooter", players:"540", likes:"85%", emoji:"🧟", colors:["#9aa84a","#3b4a1c"],
+      desc:"Hold the base through 30 waves.", link:"https://example.com/zombie", image:"" },
+    { title:"Pet Garden", genre:"Simulator", players:"3.1K", likes:"96%", emoji:"🐶", colors:["#ffc83d","#e8743a"],
+      desc:"Hatch pets, grow your garden, trade rare finds.", link:"https://example.com/pets", image:"" },
+    { title:"Speed Karts", genre:"Racing", players:"310", likes:"82%", emoji:"🏎️", colors:["#c68bff","#5b2fc4"],
+      desc:"Drift, boost and beat the lap record.", link:"https://example.com/karts", image:"" }
+  ]
+};
+/* ============================================================ */
+
+const $ = s => document.querySelector(s);
+let verified = false;
+try { verified = localStorage.getItem("gh_verified") === "1"; } catch (e) {}
+
+let genre = "All", query = "", current = null, timer = null;
+
+document.title = CONFIG.siteName;
+$("#siteName").textContent = CONFIG.siteName;
+$("#tagline").textContent = CONFIG.tagline;
+$("#gateNote").textContent = CONFIG.verifyNote;
+
+function hostOf(url){ try { return new URL(url).hostname; } catch(e){ return url; } }
+
+function paint(el, g){
+  el.style.background = g.image
+    ? `center/cover url("${g.image}")`
+    : `linear-gradient(145deg, ${g.colors[0]}, ${g.colors[1]})`;
+  el.textContent = g.image ? "" : g.emoji;
+}
+
+function buildChips(){
+  const box = $("#chips");
+  box.textContent = "";
+  const genres = ["All", ...new Set(CONFIG.games.map(g => g.genre))];
+  genres.forEach(name => {
+    const b = document.createElement("button");
+    b.className = "chip"; b.textContent = name;
+    b.setAttribute("aria-pressed", String(name === genre));
+    b.onclick = () => { genre = name; buildChips(); render(); };
+    box.appendChild(b);
+  });
+}
+
+function render(){
+  const grid = $("#grid");
+  grid.textContent = "";
+  const list = CONFIG.games.filter(g =>
+    (genre === "All" || g.genre === genre) &&
+    g.title.toLowerCase().includes(query.toLowerCase()));
+  $("#empty").style.display = list.length ? "none" : "block";
+  list.forEach(g => {
+    const c = document.createElement("button");
+    c.className = "card";
+    const t = document.createElement("div"); t.className = "thumb"; paint(t, g);
+    const info = document.createElement("div"); info.className = "info";
+    const n = document.createElement("div"); n.className = "name"; n.textContent = g.title;
+    const m = document.createElement("div"); m.className = "meta";
+    m.innerHTML = "<span></span><span></span>";
+    m.children[0].textContent = "👍 " + g.likes;
+    m.children[1].textContent = "👥 " + g.players;
+    info.append(n, m); c.append(t, info);
+    c.onclick = () => openGame(g);
+    grid.appendChild(c);
+  });
+}
+
+function unlock(){
+  const p = $("#play");
+  p.href = current.link;
+  p.classList.remove("locked");
+  $("#gate").style.display = "none";
+}
+
+function openGame(g){
+  current = g;
+  clearInterval(timer);
+  paint($("#dThumb"), g);
+  $("#dTitle").textContent = g.title;
+  $("#dDesc").textContent = g.desc;
+
+  const play = $("#play");
+  play.removeAttribute("href");
+  play.classList.add("locked");
+
+  const gate = $("#gate"), cont = $("#cont"), v = $("#vlink");
+  v.href = CONFIG.verifyLink;
+  v.textContent = CONFIG.verifyButtonText + " (" + hostOf(CONFIG.verifyLink) + ")";
+  cont.disabled = true;
+  cont.textContent = "I’ve verified";
+
+  if (CONFIG.verifyOnce && verified) { unlock(); }
+  else { gate.style.display = "block"; }
+
+  $("#dlg").showModal();
+}
+
+$("#vlink").addEventListener("click", () => {
+  let left = CONFIG.waitSeconds;
+  const cont = $("#cont");
+  clearInterval(timer);
+  cont.textContent = "Unlocks in " + left + "s";
+  timer = setInterval(() => {
+    left--;
+    if (left <= 0) { clearInterval(timer); cont.disabled = false; cont.textContent = "I’ve verified"; }
+    else cont.textContent = "Unlocks in " + left + "s";
+  }, 1000);
+});
+
+$("#cont").addEventListener("click", () => {
+  verified = true;
+  try { localStorage.setItem("gh_verified", "1"); } catch (e) {}
+  unlock();
+});
+
+$("#close").onclick = () => $("#dlg").close();
+$("#dlg").addEventListener("click", e => { if (e.target === $("#dlg")) $("#dlg").close(); });
+$("#dlg").addEventListener("close", () => clearInterval(timer));
+$("#search").addEventListener("input", e => { query = e.target.value; render(); });
+
+buildChips();
+render();
+</script>
+</body>
+</html>
